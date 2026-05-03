@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>NFT Mint Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js"></script>
+<style>
+  :root {
+    --bg:        #080b10;
+    --panel:     #0d1117;
+    --border:    #1a2535;
+    --accent:    #00ffe0;
+    --accent2:   #ff3cac;
+    --warn:      #ffb700;
+    --success:   #00e676;
+    --error:     #ff4757;
+    --text:      #cdd9e5;
+    --muted:     #4a5568;
+    --glow:      0 0 20px rgba(0,255,224,0.25);
+    --glow2:     0 0 20px rgba(255,60,172,0.25);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,224,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,224,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Radial glow top */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 600px; height: 400px;
+    background: radial-gradient(ellipse, rgba(0,255,224,0.08) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 540px;
+    margin: 0 auto;
+    padding: 24px 16px 60px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    text-align: center;
+    padding: 32px 0 28px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .logo-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .logo-icon {
+    width: 38px; height: 38px;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: var(--glow);
+    animation: pulse-border 3s ease infinite;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: 0 0 10px rgba(0,255,224,0.3); }
+    50%       { box-shadow: 0 0 28px rgba(0,255,224,0.7); }
+  }
+
+  h1 {
+    font-family: 'Exo 2', sans-serif;
+    font-weight: 800;
+    font-size: clamp(22px, 6vw, 30px);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #fff;
+  }
+
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-top: 4px;
+  }
+
+  /* ── WALLET STRIP ── */
+  .wallet-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.5s 0.1s ease both;
+    gap: 10px;
+  }
+
+  .wallet-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .wallet-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+
+  .wallet-dot.connected {
+    background: var(--success);
+    box-shadow: 0 0 8px var(--success);
+    animation: blink 2s ease infinite;
+  }
+
+  @keyframes blink {
+    0%,100% { opacity: 1; } 50% { opacity: 0.4; }
+  }
+
+  .wallet-addr {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .wallet-bal {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    font-family: 'Exo 2', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .btn-connect {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+  }
+  .btn-connect:hover { background: rgba(0,255,224,0.1); box-shadow: var(--glow); }
+
+  .btn-disconnect {
+    background: transparent;
+    border: 1px solid var(--muted);
+    color: var(--muted);
+    padding: 8px 14px;
+    font-size: 11px;
+  }
+  .btn-disconnect:hover { border-color: var(--error); color: var(--error); }
+
+  .btn-mint {
+    width: 100%;
+    padding: 16px;
+    font-size: 15px;
+    letter-spacing: 3px;
+    background: linear-gradient(135deg, var(--accent) 0%, #00b8a9 100%);
+    color: #080b10;
+    font-weight: 800;
+    border-radius: 10px;
+    box-shadow: 0 0 30px rgba(0,255,224,0.3);
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-mint::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.15));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .btn-mint:hover:not(:disabled)::before { opacity: 1; }
+  .btn-mint:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 40px rgba(0,255,224,0.5); }
+  .btn-mint:active:not(:disabled) { transform: translateY(0); }
+  .btn-mint:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-mint.running {
+    background: linear-gradient(135deg, var(--accent2) 0%, #b52088 100%);
+    box-shadow: 0 0 30px rgba(255,60,172,0.3);
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 16px;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .card-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── FORM FIELDS ── */
+  .field { margin-bottom: 14px; }
+
+  label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"],
+  input[type="number"],
+  input[type="password"],
+  select {
+    width: 100%;
+    background: #060a0f;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -webkit-appearance: none;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,255,224,0.08);
+  }
+
+  input::placeholder { color: var(--muted); }
+
+  select {
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%234a5568' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+  }
+
+  select option { background: #0d1117; }
+
+  /* ── TWO COL ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ── GAS PRESETS ── */
+  .gas-presets {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .gas-chip {
+    flex: 1;
+    padding: 8px 6px;
+    background: #060a0f;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'Exo 2', sans-serif;
+  }
+
+  .gas-chip:hover { border-color: var(--accent); }
+  .gas-chip.active { border-color: var(--accent); background: rgba(0,255,224,0.08); }
+  .gas-chip .chip-label { font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .gas-chip .chip-val { font-family: 'Share Tech Mono', monospace; font-size: 12px; color: var(--text); margin-top: 2px; }
+  .gas-chip.active .chip-label { color: var(--accent); }
+  .gas-chip.active .chip-val { color: var(--accent); }
+
+  /* ── DETECT BANNER ── */
+  .detect-banner {
+    background: rgba(0,255,224,0.05);
+    border: 1px solid rgba(0,255,224,0.2);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    display: none;
+    animation: fadeUp 0.3s ease both;
+  }
+
+  .detect-banner.show { display: block; }
+
+  .detect-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 4px 0;
+  }
+
+  .detect-row span:first-child { color: var(--muted); }
+  .detect-row span:last-child { color: var(--accent); font-weight: 600; }
+  .detect-row .val-warn { color: var(--warn); }
+  .detect-row .val-err  { color: var(--error); }
+  .detect-row .val-ok   { color: var(--success); }
+
+  /* ── LOG TERMINAL ── */
+  .terminal {
+    background: #04070b;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    height: 260px;
+    overflow-y: auto;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    scroll-behavior: smooth;
+  }
+
+  .terminal::-webkit-scrollbar { width: 4px; }
+  .terminal::-webkit-scrollbar-track { background: transparent; }
+  .terminal::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-line { display: flex; gap: 10px; animation: logIn 0.2s ease both; }
+
+  @keyframes logIn {
+    from { opacity: 0; transform: translateX(-6px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .log-ts   { color: var(--muted); flex-shrink: 0; }
+  .log-ok   { color: var(--success); }
+  .log-err  { color: var(--error); }
+  .log-warn { color: var(--warn); }
+  .log-info { color: var(--accent); }
+  .log-dim  { color: var(--muted); }
+
+  .terminal-empty {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 2px;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .terminal-empty .t-icon { font-size: 28px; opacity: 0.3; }
+
+  /* ── PROGRESS BAR ── */
+  .progress-wrap {
+    margin-top: 12px;
+    display: none;
+  }
+
+  .progress-wrap.show { display: block; }
+
+  .progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .progress-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* ── RESULT BADGE ── */
+  .result-badge {
+    display: none;
+    text-align: center;
+    padding: 16px;
+    border-radius: 10px;
+    margin-top: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    font-size: 14px;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .result-badge.show { display: block; }
+  .result-badge.success { background: rgba(0,230,118,0.1); border: 1px solid rgba(0,230,118,0.3); color: var(--success); }
+  .result-badge.partial { background: rgba(255,183,0,0.1); border: 1px solid rgba(255,183,0,0.3); color: var(--warn); }
+  .result-badge.fail    { background: rgba(255,71,87,0.1); border: 1px solid rgba(255,71,87,0.3); color: var(--error); }
+
+  /* ── TOGGLE SWITCH ── */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+  }
+
+  .toggle-label { font-size: 12px; color: var(--text); }
+  .toggle-desc  { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+  .toggle {
+    position: relative;
+    width: 42px; height: 24px;
+    flex-shrink: 0;
+  }
+
+  .toggle input { opacity: 0; width: 0; height: 0; }
+
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  .slider::before {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    left: 3px; top: 3px;
+    background: var(--muted);
+    border-radius: 50%;
+    transition: 0.3s;
+  }
+
+  input:checked + .slider { background: rgba(0,255,224,0.2); border: 1px solid var(--accent); }
+  input:checked + .slider::before { transform: translateX(18px); background: var(--accent); }
+
+  /* ── SCAN LINK ── */
+  .scan-link {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    text-decoration: none;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+  }
+  .scan-link:hover { opacity: 1; }
+
+  /* ── SAFE WARNING ── */
+  .safe-note {
+    background: rgba(255,183,0,0.07);
+    border: 1px solid rgba(255,183,0,0.2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: var(--warn);
+    margin-bottom: 16px;
+    line-height: 1.5;
+    display: flex;
+    gap: 8px;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .card:nth-child(1) { animation-delay: 0.05s; }
+  .card:nth-child(2) { animation-delay: 0.10s; }
+  .card:nth-child(3) { animation-delay: 0.15s; }
+
+  /* Scanning animation */
+  @keyframes scan {
+    0%   { width: 0%; opacity: 1; }
+    80%  { width: 100%; opacity: 1; }
+    100% { width: 100%; opacity: 0; }
+  }
+
+  .scanning-bar {
+    height: 2px;
+    background: var(--accent);
+    border-radius: 1px;
+    margin-top: 8px;
+    animation: scan 1.5s ease forwards;
+    display: none;
+  }
+
+  .spinning { animation: spin 1s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Mobile tweaks */
+  @media (max-width: 420px) {
+    .two-col { grid-template-columns: 1fr; }
+    .gas-presets { gap: 5px; }
+    .gas-chip .chip-label { font-size: 9px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-mark">
+      <div class="logo-icon">⚡</div>
+      <h1>MINT<span>BOT</span></h1>
+    </div>
+    <p class="subtitle">// GENERIC NFT MINTING AGENT //</p>
+  </header>
+
+  <!-- WALLET STRIP -->
+  <div class="wallet-strip">
+    <div class="wallet-info">
+      <div class="wallet-dot" id="walletDot"></div>
+      <div>
+        <div class="wallet-addr" id="walletAddr">No wallet connected</div>
+        <div class="wallet-bal" id="walletBal"></div>
+      </div>
+    </div>
+    <button class="btn btn-connect" id="connectBtn" onclick="connectWallet()">Connect</button>
+    <button class="btn btn-disconnect" id="disconnectBtn" style="display:none" onclick="disconnectWallet()">✕</button>
+  </div>
+
+  <!-- SAFE NOTE -->
+  <div class="safe-note">
+    ⚠️ Your private key never leaves your browser. All transactions are signed locally and sent directly to the RPC. No data is stored or transmitted to any server.
+  </div>
+
+  <!-- TARGET CONTRACT -->
+  <div class="card">
+    <div class="card-title">🎯 Target Contract</div>
+
+    <div class="field">
+      <label>Contract Address</label>
+      <input type="text" id="contractAddr" placeholder="0x..." oninput="onContractInput()" />
+      <div class="scanning-bar" id="scanBar"></div>
+    </div>
+
+    <div class="field">
+      <label>Network</label>
+      <select id="network" onchange="onNetworkChange()">
+        <option value="https://eth-mainnet.g.alchemy.com/v2/demo">Ethereum Mainnet</option>
+        <option value="https://base-mainnet.g.alchemy.com/v2/demo">Base</option>
+        <option value="https://polygon-mainnet.g.alchemy.com/v2/demo">Polygon</option>
+        <option value="https://arb-mainnet.g.alchemy.com/v2/demo">Arbitrum</option>
+        <option value="custom">Custom RPC...</option>
+      </select>
+    </div>
+
+    <div class="field" id="customRpcField" style="display:none">
+      <label>Custom RPC URL</label>
+      <input type="text" id="customRpc" placeholder="https://..." />
+    </div>
+
+    <div class="field">
+      <label>Alchemy / Infura API Key <span style="color:var(--muted)">(replaces "demo" key)</span></label>
+      <input type="password" id="apiKey" placeholder="Your API key..." oninput="updateRpc()" />
+    </div>
+  </div>
+
+  <!-- AUTO-DETECTED INFO -->
+  <div class="detect-banner" id="detectBanner">
+    <div class="card-title" style="margin-bottom:10px">🔍 Auto-Detected</div>
+    <div class="detect-row"><span>Mint Price</span><span id="d-price">—</span></div>
+    <div class="detect-row"><span>Mint Function</span><span id="d-fn">—</span></div>
+    <div class="detect-row"><span>Supply</span><span id="d-supply">—</span></div>
+    <div class="detect-row"><span>Sale Status</span><span id="d-sale">—</span></div>
+    <div class="detect-row"><span>Est. Gas Limit</span><span id="d-gas">—</span></div>
+  </div>
+
+  <!-- MINT CONFIG -->
+  <div class="card">
+    <div class="card-title">⚙️ Mint Config</div>
+
+    <div class="two-col">
+      <div class="field">
+        <label>Amount to Mint</label>
+        <input type="number" id="amountToMint" value="1" min="1" max="100" />
+      </div>
+      <div class="field">
+        <label>Price Override <span style="color:var(--muted)">(ETH)</span></label>
+        <input type="text" id="priceOverride" placeholder="auto" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Gas Speed</label>
+      <div class="gas-presets">
+        <div class="gas-chip" id="gas-auto" onclick="setGas('auto')">
+          <div class="chip-label">Auto</div>
+          <div class="chip-val" id="gas-auto-val">~</div>
+        </div>
+        <div class="gas-chip active" id="gas-fast" onclick="setGas('fast')">
+          <div class="chip-label">Fast</div>
+          <div class="chip-val" id="gas-fast-val">—</div>
+        </div>
+        <div class="gas-chip" id="gas-turbo" onclick="setGas('turbo')">
+          <div class="chip-label">Turbo</div>
+          <div class="chip-val" id="gas-turbo-val">—</div>
+        </div>
+        <div class="gas-chip" id="gas-custom" onclick="setGas('custom')">
+          <div class="chip-label">Custom</div>
+          <div class="chip-val">✎</div>
+        </div>
+      </div>
+      <input type="number" id="customGasInput" placeholder="Gwei e.g. 80" style="display:none;margin-top:8px" />
+    </div>
+
+    <div class="toggle-row">
+      <div>
+        <div class="toggle-label">Wait for each confirmation</div>
+        <div class="toggle-desc">Slower but safer — waits for block confirmation between mints</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="waitConfirm" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- WALLET KEY -->
+  <div class="card">
+    <div class="card-title">🔐 Signing Wallet</div>
+    <div class="field">
+      <label>Private Key</label>
+      <input type="password" id="privKey" placeholder="0x..." oninput="onPrivKeyInput()" />
+    </div>
+    <div style="font-size:10px;color:var(--muted);line-height:1.5;margin-top:-6px">
+      Used only for signing transactions locally. Export from any wallet app: MetaMask, Trust, Coinbase, Rabby, etc.
+    </div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-info">
+      <span id="progressLabel">Minting...</span>
+      <span id="progressCount">0 / 0</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <!-- MINT BUTTON -->
+  <button class="btn btn-mint" id="mintBtn" onclick="startMint()" style="margin-bottom:12px">
+    ⚡ LAUNCH MINT BOT
+  </button>
+
+  <!-- RESULT BADGE -->
+  <div class="result-badge" id="resultBadge"></div>
+
+  <!-- TERMINAL LOG -->
+  <div class="card" style="padding:0;overflow:hidden">
+    <div style="padding:14px 16px 0;display:flex;justify-content:space-between;align-items:center">
+      <div class="card-title" style="margin-bottom:0">📡 Live Log</div>
+      <button onclick="clearLog()" style="background:none;border:none;color:var(--muted);font-size:11px;cursor:pointer;font-family:'Share Tech Mono',monospace;letter-spacing:1px">CLEAR</button>
+    </div>
+    <div style="padding:10px 14px 14px">
+      <div class="terminal" id="terminal">
+        <div class="terminal-empty" id="terminalEmpty">
+          <div class="t-icon">▋</div>
+          <div>AWAITING SIGNAL...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────────────────────────
+let provider = null;
+let signer   = null;
+let contract = null;
+let isRunning = false;
+let detectedPrice = null;
+let detectedFn    = null;
+let detectedGasLimit = null;
+let gasMode = 'fast';
+let currentGasData = null;
+
+// ─── FULL ABI ─────────────────────────────────────────────────────────────
+const FULL_ABI = [
+  "function totalSupply() view returns (uint256)",
+  "function maxSupply() view returns (uint256)",
+  "function MAX_SUPPLY() view returns (uint256)",
+  "function _maxSupply() view returns (uint256)",
+  "function cost() view returns (uint256)",
+  "function price() view returns (uint256)",
+  "function mintPrice() view returns (uint256)",
+  "function PRICE() view returns (uint256)",
+  "function getPrice() view returns (uint256)",
+  "function publicSalePrice() view returns (uint256)",
+  "function salePrice() view returns (uint256)",
+  "function tokenPrice() view returns (uint256)",
+  "function mint(uint256 amount) public payable",
+  "function publicMint(uint256 amount) public payable",
+  "function mintNFT(uint256 amount) public payable",
+  "function mint() public payable",
+  "function publicMint() public payable",
+  "function claim() public payable",
+  "function paused() view returns (bool)",
+  "function saleIsActive() view returns (bool)",
+  "function publicSaleActive() view returns (bool)",
+  "function walletOfOwner(address owner) view returns (uint256[])",
+  "function balanceOf(address owner) view returns (uint256)",
+];
+
+// ─── LOGGING ─────────────────────────────────────────────────────────────
+function log(msg, type = 'info') {
+  const terminal = document.getElementById('terminal');
+  const empty = document.getElementById('terminalEmpty');
+  if (empty) empty.style.display = 'none';
+
+  const now = new Date();
+  const ts = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-ts">[${ts}]</span><span class="log-${type}">${msg}</span>`;
+  terminal.appendChild(line);
+  terminal.scrollTop = terminal.scrollHeight;
+}
+
+function clearLog() {
+  const terminal = document.getElementById('terminal');
+  terminal.innerHTML = `<div class="terminal-empty" id="terminalEmpty"><div class="t-icon">▋</div><div>AWAITING SIGNAL...</div></div>`;
+}
+
+// ─── RPC HELPERS ─────────────────────────────────────────────────────────
+function getRpcUrl() {
+  const network = document.getElementById('network').value;
+  const apiKey  = document.getElementById('apiKey').value.trim();
+  if (network === 'custom') {
+    return document.getElementById('customRpc').value.trim();
+  }
+  if (apiKey) {
+    return network.replace('/demo', `/${apiKey}`);
+  }
+  return network;
+}
+
+function onNetworkChange() {
+  const val = document.getElementById('network').value;
+  document.getElementById('customRpcField').style.display = val === 'custom' ? 'block' : 'none';
+  resetDetection();
+}
+
+function updateRpc() {
+  resetDetection();
+}
+
+// ─── WALLET CONNECT ───────────────────────────────────────────────────────
+async function connectWallet() {
+  const privKey = document.getElementById('privKey').value.trim();
+  const rpc = getRpcUrl();
+
+  if (!privKey) { log('Enter your private key first', 'err'); return; }
+  if (!rpc)     { log('Select a network or enter RPC URL', 'err'); return; }
+
+  try {
+    log('Connecting wallet...', 'info');
+    provider = new ethers.JsonRpcProvider(rpc);
+    signer   = new ethers.Wallet(privKey, provider);
+
+    const addr    = signer.address;
+    const balance = await provider.getBalance(addr);
+    const balEth  = parseFloat(ethers.formatEther(balance)).toFixed(4);
+
+    document.getElementById('walletDot').classList.add('connected');
+    document.getElementById('walletAddr').textContent = addr.slice(0,6) + '...' + addr.slice(-4);
+    document.getElementById('walletBal').textContent  = balEth + ' ETH';
+    document.getElementById('connectBtn').style.display    = 'none';
+    document.getElementById('disconnectBtn').style.display = 'inline-flex';
+
+    log(`Wallet connected: ${addr.slice(0,6)}...${addr.slice(-4)}`, 'ok');
+    log(`Balance: ${balEth} ETH`, 'info');
+
+    await fetchGasPrices();
+  } catch(e) {
+    log(`Connection failed: ${e.message.split('(')[0]}`, 'err');
+  }
+}
+
+function disconnectWallet() {
+  provider = null; signer = null; contract = null;
+  document.getElementById('walletDot').classList.remove('connected');
+  document.getElementById('walletAddr').textContent = 'No wallet connected';
+  document.getElementById('walletBal').textContent  = '';
+  document.getElementById('connectBtn').style.display    = 'inline-flex';
+  document.getElementById('disconnectBtn').style.display = 'none';
+  resetDetection();
+  log('Wallet disconnected', 'dim');
+}
+
+function onPrivKeyInput() {
+  // Reset connection if key changes
+  if (signer) disconnectWallet();
+}
+
+// ─── GAS PRICES ──────────────────────────────────────────────────────────
+async function fetchGasPrices() {
+  if (!provider) return;
+  try {
+    const feeData = await provider.getFeeData();
+    const baseGwei = parseFloat(ethers.formatUnits(feeData.gasPrice || 0n, 'gwei'));
+
+    currentGasData = {
+      auto:  baseGwei,
+      fast:  parseFloat((baseGwei * 1.3).toFixed(1)),
+      turbo: parseFloat((baseGwei * 2.0).toFixed(1)),
+    };
+
+    document.getElementById('gas-auto-val').textContent  = currentGasData.auto.toFixed(1) + ' gwei';
+    document.getElementById('gas-fast-val').textContent  = currentGasData.fast.toFixed(1) + ' gwei';
+    document.getElementById('gas-turbo-val').textContent = currentGasData.turbo.toFixed(1) + ' gwei';
+  } catch {}
+}
+
+function setGas(mode) {
+  gasMode = mode;
+  ['auto','fast','turbo','custom'].forEach(m => {
+    document.getElementById(`gas-${m}`).classList.toggle('active', m === mode);
+  });
+  document.getElementById('customGasInput').style.display = mode === 'custom' ? 'block' : 'none';
+}
+
+function getGasPrice() {
+  if (gasMode === 'custom') {
+    const val = document.getElementById('customGasInput').value;
+    return val ? ethers.parseUnits(val, 'gwei') : null;
+  }
+  if (currentGasData && currentGasData[gasMode]) {
+    return ethers.parseUnits(currentGasData[gasMode].toString(), 'gwei');
+  }
+  return null;
+}
+
+// ─── CONTRACT DETECTION ───────────────────────────────────────────────────
+let detectTimeout = null;
+
+function onContractInput() {
+  clearTimeout(detectTimeout);
+  resetDetection();
+  const addr = document.getElementById('contractAddr').value.trim();
+  if (addr.length === 42 && addr.startsWith('0x')) {
+    detectTimeout = setTimeout(autoDetect, 800);
+  }
+}
+
+function resetDetection() {
+  detectedPrice = null; detectedFn = null; detectedGasLimit = null;
+  document.getElementById('detectBanner').classList.remove('show');
+  document.getElementById('resultBadge').classList.remove('show');
+}
+
+async function autoDetect() {
+  const addr = document.getElementById('contractAddr').value.trim();
+  if (!addr || addr.length !== 42) return;
+
+  const rpc = getRpcUrl();
+
+  log(`Scanning contract ${addr.slice(0,6)}...${addr.slice(-4)}`, 'info');
+
+  const scanBar = document.getElementById('scanBar');
+  scanBar.style.display = 'block';
+  setTimeout(() => { scanBar.style.display = 'none'; }, 1600);
+
+  try {
+    const p = new ethers.JsonRpcProvider(rpc);
+    const c = new ethers.Contract(addr, FULL_ABI, p);
+
+    // Detect price
+    const priceMethods = ['cost','price','mintPrice','PRICE','getPrice','publicSalePrice','salePrice','tokenPrice'];
+    let priceVal = 0n, priceMethod = null;
+    for (const m of priceMethods) {
+      try { priceVal = await c[m](); priceMethod = m; break; } catch {}
+    }
+
+    // Detect supply
+    let supplyText = '—';
+    try {
+      const ts = await c.totalSupply();
+      let ms = null;
+      for (const m of ['maxSupply','MAX_SUPPLY','_maxSupply']) {
+        try { ms = await c[m](); break; } catch {}
+      }
+      supplyText = ms ? `${ts} / ${ms}` : `${ts} minted`;
+    } catch {}
+
+    // Detect sale status
+    let saleText = '—'; let saleClass = '';
+    for (const [m, invert] of [['paused',true],['saleIsActive',false],['publicSaleActive',false]]) {
+      try {
+        const v = await c[m]();
+        const active = invert ? !v : v;
+        saleText = active ? 'ACTIVE' : 'INACTIVE';
+        saleClass = active ? 'val-ok' : 'val-err';
+        break;
+      } catch {}
+    }
+    if (saleText === '—') { saleText = 'UNKNOWN'; saleClass = 'val-warn'; }
+
+    // Detect mint function
+    const mintPatterns = [
+      { sig: 'mint(uint256)', hasArg: true },
+      { sig: 'publicMint(uint256)', hasArg: true },
+      { sig: 'mintNFT(uint256)', hasArg: true },
+      { sig: 'mint()', hasArg: false },
+      { sig: 'publicMint()', hasArg: false },
+      { sig: 'claim()', hasArg: false },
+    ];
+
+    let fnSig = null, gasEst = null;
+    const wallet = signer || new ethers.Wallet('0x' + '1'.repeat(64), p);
+    const contractWithSigner = new ethers.Contract(addr, FULL_ABI, wallet);
+
+    for (const pat of mintPatterns) {
+      try {
+        const fn = contractWithSigner[pat.sig];
+        const val = priceVal > 0n ? priceVal : 0n;
+        let est;
+        if (pat.hasArg) {
+          est = await fn.estimateGas(1, { value: val });
+        } else {
+          est = await fn.estimateGas({ value: val });
+        }
+        fnSig = pat.sig;
+        gasEst = (est * 120n) / 100n;
+        break;
+      } catch {}
+    }
+
+    if (!fnSig) fnSig = 'mint() [fallback]';
+
+    detectedPrice    = priceVal;
+    detectedFn       = fnSig;
+    detectedGasLimit = gasEst;
+
+    // Update UI
+    const banner = document.getElementById('detectBanner');
+    banner.classList.add('show');
+
+    const priceEth = parseFloat(ethers.formatEther(priceVal)).toFixed(4);
+    document.getElementById('d-price').textContent   = priceMethod ? `${priceEth} ETH (via .${priceMethod}())` : 'FREE / undetected';
+    document.getElementById('d-fn').textContent      = fnSig;
+    document.getElementById('d-supply').textContent  = supplyText;
+
+    const saleEl = document.getElementById('d-sale');
+    saleEl.textContent  = saleText;
+    saleEl.className    = saleClass;
+
+    document.getElementById('d-gas').textContent = gasEst ? gasEst.toString() : 'estimating...';
+
+    log(`✅ Price detected: ${priceEth} ETH`, 'ok');
+    log(`✅ Mint function : ${fnSig}`, 'ok');
+    log(`✅ Supply        : ${supplyText}`, 'ok');
+    log(`${saleText === 'ACTIVE' ? '✅' : '⚠️'} Sale status   : ${saleText}`, saleText === 'ACTIVE' ? 'ok' : 'warn');
+    if (gasEst) log(`✅ Gas estimate  : ${gasEst}`, 'ok');
+
+    await fetchGasPrices();
+
+  } catch(e) {
+    log(`Detection error: ${e.message.split('(')[0]}`, 'err');
+  }
+}
+
+// ─── MINT ─────────────────────────────────────────────────────────────────
+async function startMint() {
+  if (isRunning) return;
+
+  const contractAddr = document.getElementById('contractAddr').value.trim();
+  const privKey      = document.getElementById('privKey').value.trim();
+  const amount       = parseInt(document.getElementById('amountToMint').value) || 1;
+  const priceOvr     = document.getElementById('priceOverride').value.trim();
+  const waitConf     = document.getElementById('waitConfirm').checked;
+
+  // Validate
+  if (!contractAddr || contractAddr.length !== 42) { log('Enter a valid contract address', 'err'); return; }
+  if (!privKey) { log('Enter your private key', 'err'); return; }
+
+  // Setup provider + signer if not already connected
+  if (!signer) {
+    try {
+      provider = new ethers.JsonRpcProvider(getRpcUrl());
+      signer   = new ethers.Wallet(privKey, provider);
+      const bal = await provider.getBalance(signer.address);
+      log(`Wallet: ${signer.address.slice(0,6)}...${signer.address.slice(-4)} | ${parseFloat(ethers.formatEther(bal)).toFixed(4)} ETH`, 'info');
+
+      document.getElementById('walletDot').classList.add('connected');
+      document.getElementById('walletAddr').textContent = signer.address.slice(0,6) + '...' + signer.address.slice(-4);
+      document.getElementById('walletBal').textContent  = parseFloat(ethers.formatEther(bal)).toFixed(4) + ' ETH';
+      document.getElementById('connectBtn').style.display    = 'none';
+      document.getElementById('disconnectBtn').style.display = 'inline-flex';
+    } catch(e) {
+      log(`Wallet error: ${e.message.split('(')[0]}`, 'err'); return;
+    }
+  }
+
+  // Run detection if not done yet
+  if (!detectedFn) {
+    log('Running auto-detection first...', 'info');
+    await autoDetect();
+    if (!detectedFn) {
+      log('Could not detect contract — check address and network', 'err'); return;
+    }
+  }
+
+  // Determine mint price
+  let mintPrice = detectedPrice || 0n;
+  if (priceOvr) {
+    try { mintPrice = ethers.parseEther(priceOvr); }
+    catch { log('Invalid price override', 'err'); return; }
+  }
+
+  const gasLimit = detectedGasLimit || 300000n;
+  const gasPrice = getGasPrice();
+
+  // Balance check
+  const balance = await provider.getBalance(signer.address);
+  const totalNeeded = mintPrice * BigInt(amount);
+  if (balance < totalNeeded) {
+    log(`❌ Insufficient ETH — need ${ethers.formatEther(totalNeeded)} ETH`, 'err'); return;
+  }
+
+  // Setup contract
+  const c = new ethers.Contract(contractAddr, FULL_ABI, signer);
+
+  isRunning = true;
+  const mintBtn = document.getElementById('mintBtn');
+  mintBtn.classList.add('running');
+  mintBtn.innerHTML = '<span class="spinning">⟳</span> MINTING...';
+  mintBtn.disabled = true;
+
+  const progressWrap = document.getElementById('progressWrap');
+  const progressFill = document.getElementById('progressFill');
+  const progressCount = document.getElementById('progressCount');
+  const progressLabel = document.getElementById('progressLabel');
+  progressWrap.classList.add('show');
+  progressCount.textContent = `0 / ${amount}`;
+
+  document.getElementById('resultBadge').classList.remove('show');
+
+  log(``, 'dim');
+  log(`══════════════════════════════`, 'dim');
+  log(`🚀 Starting mint: ${amount} NFT(s)`, 'info');
+  log(`   Price   : ${ethers.formatEther(mintPrice)} ETH each`, 'info');
+  log(`   Fn      : ${detectedFn}`, 'info');
+  log(`   Gas lim : ${gasLimit}`, 'info');
+  log(`══════════════════════════════`, 'dim');
+
+  let successCount = 0;
+  const hasArg = detectedFn.includes('uint256');
+
+  for (let i = 0; i < amount; i++) {
+    const attempt = `[${i+1}/${amount}]`;
+    try {
+      const txOpts = {
+        value   : mintPrice,
+        gasLimit: gasLimit,
+      };
+      if (gasPrice) txOpts.gasPrice = gasPrice;
+
+      let tx;
+      if (hasArg) {
+        tx = await c[detectedFn](1, txOpts);
+      } else {
+        tx = await c[detectedFn](txOpts);
+      }
+
+      log(`${attempt} Tx sent → ${tx.hash.slice(0,10)}...${tx.hash.slice(-6)}`, 'ok');
+
+      if (waitConf) {
+        const receipt = await tx.wait();
+        log(`${attempt} Confirmed block #${receipt.blockNumber} ✓`, 'ok');
+      }
+
+      successCount++;
+    } catch(e) {
+      const reason = e?.reason || e?.message?.split('\n')[0].split('(')[0] || 'unknown';
+      log(`${attempt} Failed → ${reason}`, 'err');
+    }
+
+    // Update progress
+    const pct = ((i+1) / amount) * 100;
+    progressFill.style.width = pct + '%';
+    progressCount.textContent = `${i+1} / ${amount}`;
+    progressLabel.textContent = i+1 < amount ? `Minting...` : `Done`;
+  }
+
+  // Update wallet balance
+  try {
+    const newBal = await provider.getBalance(signer.address);
+    document.getElementById('walletBal').textContent = parseFloat(ethers.formatEther(newBal)).toFixed(4) + ' ETH';
+  } catch {}
+
+  log(`══════════════════════════════`, 'dim');
+  log(`✅ Completed: ${successCount}/${amount} mints succeeded`, successCount === amount ? 'ok' : 'warn');
+
+  // Result badge
+  const badge = document.getElementById('resultBadge');
+  badge.classList.add('show');
+  if (successCount === amount) {
+    badge.className = 'result-badge show success';
+    badge.textContent = `✅ ${successCount} NFTs Minted Successfully`;
+  } else if (successCount > 0) {
+    badge.className = 'result-badge show partial';
+    badge.textContent = `⚠️ Partial: ${successCount} / ${amount} Minted`;
+  } else {
+    badge.className = 'result-badge show fail';
+    badge.textContent = `❌ Mint Failed — Check Log`;
+  }
+
+  isRunning = false;
+  mintBtn.classList.remove('running');
+  mintBtn.innerHTML = '⚡ LAUNCH MINT BOT';
+  mintBtn.disabled = false;
+}
+
+// Init gas preset display
+setGas('fast');
+</script>
+</body>
+</html>
